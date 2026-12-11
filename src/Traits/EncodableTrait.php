@@ -8,7 +8,7 @@
 
 namespace Heremaps\FlexiblePolyline\Traits;
 
-use Exception;
+use InvalidArgumentException;
 
 trait EncodableTrait
 {
@@ -19,9 +19,8 @@ trait EncodableTrait
         ?int $thirdDim = null,
         int $thirdDimPrecision = 0
     ): string {
-        if (is_null($precision)) {
-            $precision = self::DEFAULT_PRECISION;
-        }
+        $precision ??= self::DEFAULT_PRECISION;
+        $thirdDim ??= self::ABSENT;
 
         $multiplierDegree = 10 ** $precision;
         $multiplierZ = 10 ** $thirdDimPrecision;
@@ -32,7 +31,15 @@ trait EncodableTrait
         $lastLng = 0;
         $lastZ = 0;
 
-        foreach ($coordinates as $location) {
+        foreach ($coordinates as $index => $location) {
+            if (!isset($location[0], $location[1]) || ($thirdDim && !isset($location[2]))) {
+                throw new InvalidArgumentException(sprintf(
+                    'Point %s should have %d coordinates',
+                    $index,
+                    $thirdDim ? 3 : 2
+                ));
+            }
+
             $lat = (int)round($location[0] * $multiplierDegree);
             $encodedCoords[] = self::encodeScaledValue($lat - $lastLat);
             $lastLat = $lat;
@@ -54,13 +61,13 @@ trait EncodableTrait
     public static function encodeHeader(int $precision, int $thirdDim, int $thirdDimPrecision): string
     {
         if ($precision < 0 || $precision > 15) {
-            throw new Exception('precision out of range. Should be between 0 and 15');
+            throw new InvalidArgumentException('precision out of range. Should be between 0 and 15');
         }
         if ($thirdDimPrecision < 0 || $thirdDimPrecision > 15) {
-            throw new Exception('thirdDimPrecision out of range. Should be between 0 and 15');
+            throw new InvalidArgumentException('thirdDimPrecision out of range. Should be between 0 and 15');
         }
         if ($thirdDim < 0 || $thirdDim > 7 || $thirdDim === 4 || $thirdDim === 5) {
-            throw new Exception('thirdDim should be between 0, 1, 2, 3, 6 or 7');
+            throw new InvalidArgumentException('thirdDim should be one of 0, 1, 2, 3, 6 or 7');
         }
     
         $res = ($thirdDimPrecision << 7) | ($thirdDim << 4) | $precision;
