@@ -3,3 +3,5 @@ parameters:
     paths:
         - src
         - tests
+    # Callers are not forced to respect PHPDoc, so runtime checks of documented shapes are legitimate.
+    treatPhpDocTypesAsCertain: false

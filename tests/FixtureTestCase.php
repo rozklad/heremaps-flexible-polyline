@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  *     precision: int,
  *     thirdDim: int,
  *     thirdDimPrecision: int,
- *     polyline: list<list<float>>
+ *     polyline: list<array{0: float, 1: float, 2?: float}>
  * }
  */
 abstract class FixtureTestCase extends TestCase
@@ -54,14 +54,19 @@ abstract class FixtureTestCase extends TestCase
 
         preg_match_all('/\(([^)]+)\)/', $points, $matches);
 
+        $polyline = [];
+        foreach ($matches[1] as $match) {
+            $values = array_map(floatval(...), explode(',', $match));
+            $polyline[] = isset($values[2])
+                ? [$values[0], $values[1], $values[2]]
+                : [$values[0], $values[1]];
+        }
+
         return [
             'precision' => $numbers[0],
             'thirdDim' => $numbers[2] ?? 0,
             'thirdDimPrecision' => $numbers[1] ?? 0,
-            'polyline' => array_map(
-                static fn (string $point): array => array_map(floatval(...), explode(',', $point)),
-                $matches[1]
-            ),
+            'polyline' => $polyline,
         ];
     }
 

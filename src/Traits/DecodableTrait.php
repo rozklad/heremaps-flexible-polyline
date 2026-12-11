@@ -1,18 +1,30 @@
 <?php
 
-/**
- * Flexible Polyline Decoder
- *
- * @package FlexiblePolyline
- */
+declare(strict_types=1);
 
 namespace Heremaps\FlexiblePolyline\Traits;
 
 use InvalidArgumentException;
 
+/**
+ * @phpstan-type Header array{precision: int, thirdDim: int, thirdDimPrecision: int}
+ */
 trait DecodableTrait
 {
-   
+    /**
+     * Decodes a flexible polyline into its header values and points.
+     *
+     * Points are `[lat, lng]`, or `[lat, lng, z]` when the polyline has a third dimension.
+     *
+     * @return array{
+     *     precision: int,
+     *     thirdDim: int,
+     *     thirdDimPrecision: int,
+     *     polyline: list<array{0: int|float, 1: int|float, 2?: int|float}>
+     * }
+     *
+     * @throws InvalidArgumentException when the string is not a valid flexible polyline
+     */
     public static function decode(string $encoded): array
     {
         $values = self::decodeUnsignedValues($encoded);
@@ -54,38 +66,49 @@ trait DecodableTrait
         ];
     }
 
+    /**
+     * @internal
+     *
+     * @return Header
+     */
     public static function decodeHeader(int $version, int $encodedHeader): array
     {
         if ($version !== self::FORMAT_VERSION) {
             throw new InvalidArgumentException('Invalid format version');
         }
-        $headerNumber = (string)+$encodedHeader;
-        $precision = $headerNumber & 15;
-        $thirdDim = ($headerNumber >> 4) & 7;
-        $thirdDimPrecision = ($headerNumber >> 7) & 15;
-        return compact('precision', 'thirdDim', 'thirdDimPrecision');
+
+        return [
+            'precision' => $encodedHeader & 15,
+            'thirdDim' => ($encodedHeader >> 4) & 7,
+            'thirdDimPrecision' => ($encodedHeader >> 7) & 15,
+        ];
     }
 
+    /**
+     * @internal
+     */
     public static function toSigned(int $val): string
     {
-        $res = $val;
-        if ($res & 1) {
-            $res = ~$res;
+        if ($val & 1) {
+            $val = ~$val;
         }
-        $res >>= 1;
-        return (string)+$res;
+
+        return (string)($val >> 1);
     }
 
+    /**
+     * @internal
+     *
+     * @return list<int>
+     */
     public static function decodeUnsignedValues(string $encoded): array
     {
         $result = 0;
         $shift = 0;
         $resList = [];
 
-        $characters = str_split($encoded);
-        
-        foreach ($characters as $char) {
-            $value = self::decodeChar($char);
+        foreach (str_split($encoded) as $char) {
+            $value = (int)self::decodeChar($char);
             $result |= ($value & 0x1F) << $shift;
 
             if (($value & 0x20) === 0) {
@@ -96,14 +119,17 @@ trait DecodableTrait
                 $shift += 5;
             }
         }
-    
+
         if ($shift > 0) {
             throw new InvalidArgumentException('Invalid encoding');
         }
-        
+
         return $resList;
     }
 
+    /**
+     * @internal
+     */
     public static function decodeChar(string $char): string
     {
         $decoded = self::DECODING_TABLE[ord($char) - 45] ?? -1;
@@ -112,14 +138,24 @@ trait DecodableTrait
             throw new InvalidArgumentException('Invalid encoding. Unexpected character');
         }
 
-        return $decoded;
+        return (string)$decoded;
     }
 
+    /**
+     * Reads the third dimension type, one of the class constants such as `ALTITUDE`.
+     *
+     * @throws InvalidArgumentException when the string is not a valid flexible polyline
+     */
     public static function getThirdDimension(string $encoded): int
     {
         return self::decodeHeaderValues(self::decodeUnsignedValues($encoded))['thirdDim'];
     }
 
+    /**
+     * @param list<int> $values
+     *
+     * @return Header
+     */
     private static function decodeHeaderValues(array $values): array
     {
         if (count($values) < 2) {
