@@ -143,6 +143,10 @@ composer fix-style  # fix code style
 
 The tests run against the fixtures of the [reference implementations](https://github.com/heremaps/flexible-polyline/tree/master/test).
 
+## Support
+
+The library is free. If it saved you some work, you can [buy me a coffee](https://buymeacoffee.com/rozklad).
+
 ## License
 
 [MIT](LICENSE)
